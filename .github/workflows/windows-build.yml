@@ -4,6 +4,11 @@ name: Windows build
 # testers are colleagues, so keep the artifact easy to grab from the run page.
 on:
   workflow_dispatch:
+    inputs:
+      sign_test:
+        description: "Test run of the signing steps with a throwaway certificate, not for shipping"
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -13,6 +18,10 @@ permissions:
 jobs:
   vst3:
     runs-on: windows-latest
+    env:
+      # azure: real certificate, as soon as the repo secrets exist.
+      # test: self-signed, only on request. off: unsigned build.
+      SIGN_MODE: ${{ inputs.sign_test && 'test' || (secrets.AZURE_CLIENT_SECRET != '' && 'azure' || 'off') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,11 +49,53 @@ jobs:
       - name: Build VST3
         run: cmake --build build --config Release --target TagoPitch_VST3
 
+      # Guard for the static runtime in CMakeLists.txt: a binary that still
+      # imports msvcp140/vcruntime140 crashes on machines with an old runtime
+      # (Cubase 12 dump, msvcp140 14.34). Import names sit in the PE as plain
+      # ASCII, so a grep is enough and needs no VS dev shell.
+      - name: Check C++ runtime is linked statically
+        shell: bash
+        run: |
+          BIN="build/TagoPitch_artefacts/Release/VST3/TagoPitch.vst3/Contents/x86_64-win/TagoPitch.vst3"
+          test -f "$BIN"
+          if grep -a -i -o -E "(msvcp140|vcruntime140)[_0-9a-z]*\.dll" "$BIN" | sort -u | grep .; then
+            echo "::error::$BIN still imports the dynamic MSVC runtime"
+            exit 1
+          fi
+          echo "no dynamic MSVC runtime imports in $BIN"
+
       - name: Embed third-party attribution
         shell: bash
         run: |
           mkdir -p "build/TagoPitch_artefacts/Release/VST3/TagoPitch.vst3/Contents/Resources"
           cp THIRD_PARTY_LICENSES.txt "build/TagoPitch_artefacts/Release/VST3/TagoPitch.vst3/Contents/Resources/"
+
+      # Smart App Control blocks unsigned binaries when the DAW loads them, so the
+      # plugin itself is signed, not only the installer. Has to come after the
+      # last change to the bundle and before pluginval, which then tests the
+      # signed file.
+      - name: Warn about an unsigned release
+        if: env.SIGN_MODE == 'off' && github.ref_type == 'tag'
+        shell: bash
+        run: echo "::warning::This release is NOT code signed, the AZURE_* secrets are missing"
+
+      - name: Prepare signing
+        if: env.SIGN_MODE != 'off'
+        shell: pwsh
+        env:
+          SIGN_ENDPOINT: ${{ vars.SIGN_ENDPOINT }}
+          SIGN_ACCOUNT: ${{ vars.SIGN_ACCOUNT }}
+          SIGN_PROFILE: ${{ vars.SIGN_PROFILE }}
+        run: ./scripts/sign-windows.ps1 -Setup
+
+      - name: Sign VST3
+        if: env.SIGN_MODE != 'off'
+        shell: pwsh
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+        run: ./scripts/sign-windows.ps1 "build/TagoPitch_artefacts/Release/VST3/TagoPitch.vst3/Contents/x86_64-win/TagoPitch.vst3"
 
       # Der Runner ist die einzige Windows-Instanz, die es hier gibt, also ist
       # das auch der einzige Ort, an dem das Plugin je auf Windows geprueft
@@ -77,12 +128,15 @@ jobs:
           # Ergebnisse verschiebt. Hochziehen ist eine bewusste Entscheidung.
           curl -L -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.3/pluginval_Windows.zip
           Expand-Archive pluginval.zip -DestinationPath pluginval -Force
+          # pluginval.exe is a GUI-subsystem binary, and pwsh does not wait for
+          # those: without the pipe its result never reaches the log.
           ./pluginval/pluginval.exe --strictness-level 5 --timeout-ms 300000 --validate-in-process `
-            "build/TagoPitch_artefacts/Release/VST3/TagoPitch.vst3"
+            "build/TagoPitch_artefacts/Release/VST3/TagoPitch.vst3" | Out-Host
+          exit $LASTEXITCODE
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TagoPitch-VST3-Windows
+          name: TagoPitch-VST3-Windows${{ env.SIGN_MODE == 'test' && '-SELFSIGNED-DO-NOT-SHIP' || '' }}
           path: build/TagoPitch_artefacts/Release/VST3/TagoPitch.vst3
 
       # On tag builds, attach the zipped VST3 to the GitHub release so the
