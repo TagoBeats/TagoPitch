@@ -109,13 +109,26 @@ export default function App() {
   return (
     <div id="plugin" className={(bypassed ? "bypassed" : "") + (listOpen ? " preset-open" : "")}>
       <header>
-        <div className="wordmark">TAGOPITCH</div>
+        <div className="brand">
+          <svg width="20" height="20" viewBox="0 0 64 64" aria-hidden="true">
+            <rect x="2"  y="2"  width="18" height="18" rx="4" fill="#00FDDC" opacity="0.75" />
+            <rect x="23" y="2"  width="18" height="18" rx="4" fill="#00FDDC" opacity="1.0" />
+            <rect x="44" y="2"  width="18" height="18" rx="4" fill="#00FDDC" opacity="0.88" />
+            <rect x="2"  y="23" width="18" height="18" rx="4" fill="#ECE7DE" opacity="0.10" />
+            <rect x="23" y="23" width="18" height="18" rx="4" fill="#00FDDC" opacity="0.88" />
+            <rect x="44" y="23" width="18" height="18" rx="4" fill="#ECE7DE" opacity="0.10" />
+            <rect x="2"  y="44" width="18" height="18" rx="4" fill="#ECE7DE" opacity="0.10" />
+            <rect x="23" y="44" width="18" height="18" rx="4" fill="#00FDDC" opacity="0.70" />
+            <rect x="44" y="44" width="18" height="18" rx="4" fill="#ECE7DE" opacity="0.10" />
+          </svg>
+          <div className="wordmark">TAGOPITCH</div>
+        </div>
         <div className="preset">
           <button id="prev" title="Previous preset" onClick={() => applyPreset(stepBase - 1)}>
             ‹
           </button>
           <div
-            className="name"
+            className={"name" + (matchedIdx < 0 ? " custom" : "")}
             id="preset-name"
             onPointerDown={stopPointer}
             onClick={() => setListOpen((o) => !o)}
