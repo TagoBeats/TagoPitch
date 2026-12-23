@@ -13,6 +13,16 @@ export interface ParamSpec {
   fmt: (v: number) => string;
 }
 
+// Text to parameter value, or null when it is not a number. Accepts a decimal
+// comma, the UI's own U+2212 minus and a trailing unit. Range and step are
+// the caller's job.
+export function parseEntry(text: string): number | null {
+  const t = text.trim().toLowerCase().replace(/[\u2212\u2013]/g, "-").replace(",", ".");
+  const m = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*(?:st|db|%)?$/.exec(t);
+  if (!m) return null;
+  return Number(m[1]);
+}
+
 // U+2212 minus, exactly like the mockup formatting
 const sign = (v: number) => (v > 0 ? "+" : v < 0 ? "−" : "");
 
