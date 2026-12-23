@@ -260,6 +260,11 @@ main {
 /* stacked small knobs (mix over gain) */
 .stack {
   display: flex; flex-direction: column; align-items: center; gap: 10px;
+  /* Fixed width, wide enough for the longest readout ("-18.0 dB"), so the
+     knobs do not shift sideways while the gain changes. */
+  width: 76px;
+  /* Breathing room between the knobs and the meter panel. */
+  margin-right: 28px;
 }
 .stack .knob-unit { gap: 2px; }
 .stack .knob-value { font-size: 11px; min-height: 14px; }
