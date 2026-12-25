@@ -12,6 +12,8 @@ A new look, and you can type in exact values.
 
 ## Fixed
 
+- **macOS: the space bar reaches your DAW again.** After a click in the plugin,
+  play and stop used to need an extra click in the DAW first.
 - **Windows: possible crash with an old Visual C++ runtime.** TagoPitch now brings
   everything it needs, so an outdated runtime on your system can no longer crash
   it.
