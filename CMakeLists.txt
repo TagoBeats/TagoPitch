@@ -99,8 +99,8 @@ target_link_libraries(TagoPitch
 
 # Dev tools, not shipped. Opt in with -DTAGOPITCH_BUILD_TOOLS=ON:
 # the offline render CLI for the delta comparison against the Python prototype
-# and the bypass test.
-option(TAGOPITCH_BUILD_TOOLS "Build the offline render CLI and the bypass test" OFF)
+# and the two bypass tests.
+option(TAGOPITCH_BUILD_TOOLS "Build the offline render CLI and the bypass tests" OFF)
 if(TAGOPITCH_BUILD_TOOLS)
     juce_add_console_app(TagoPitchRender PRODUCT_NAME "TagoPitchRender")
     target_sources(TagoPitchRender PRIVATE tools/render_cli.cpp)
@@ -142,4 +142,11 @@ if(TAGOPITCH_BUILD_TOOLS)
         PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
+
+    # Bypass switch of a built AU, driven from outside like a host does. Needs
+    # no JUCE, only the path of a TagoPitch.component.
+    add_executable(TagoPitchAuBypassProbe tools/au_bypass_probe.mm)
+    target_compile_options(TagoPitchAuBypassProbe PRIVATE -fobjc-arc -Wall -Wno-deprecated-declarations)
+    target_link_libraries(TagoPitchAuBypassProbe PRIVATE
+        "-framework Cocoa" "-framework WebKit" "-framework AudioToolbox" "-framework AudioUnit" "-framework CoreAudio")
 endif()

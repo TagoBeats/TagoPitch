@@ -6,7 +6,7 @@ import type React from "react";
 import Knob from "./Knob";
 import Meters from "./Meters";
 import { PARAMS, PRESETS } from "./params";
-import { makeParam, makeToggle, type ParamHandle } from "./bridge";
+import { makeParam, makeToggle, type ParamHandle, type ToggleHandle } from "./bridge";
 import "./App.css";
 
 // The host pushes the real parameter values only after the page is up, so a
@@ -18,6 +18,20 @@ function useScaled(param: ParamHandle): number {
     setValue(param.getScaled());
     return param.subscribe(() => setValue(param.getScaled()));
   }, [param]);
+  return value;
+}
+
+// Same rule for toggles. The bypass switch used to subscribe without reading
+// again, so an update that arrived between the first render and the effect was
+// lost: the window opened with bypass on, the switch showed off, and each click
+// sent the value the plugin already had. JUCE drops that as unchanged and never
+// answers, which left the switch dead (FL Studio, 02.01.2027).
+function useToggle(toggle: ToggleHandle): boolean {
+  const [value, setValue] = useState(toggle.get());
+  useEffect(() => {
+    setValue(toggle.get());
+    return toggle.subscribe(() => setValue(toggle.get()));
+  }, [toggle]);
   return value;
 }
 
@@ -62,8 +76,7 @@ export default function App() {
   );
   const bypassToggle = useMemo(() => makeToggle("bypass"), []);
 
-  const [bypassed, setBypassed] = useState(bypassToggle.get());
-  useEffect(() => bypassToggle.subscribe(() => setBypassed(bypassToggle.get())), [bypassToggle]);
+  const bypassed = useToggle(bypassToggle);
 
   const pitchSemis = useScaled(params.pitch);
   const formantSemis = useScaled(params.formant);
