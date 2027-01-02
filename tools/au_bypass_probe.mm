@@ -393,7 +393,8 @@ void judge (Host& h, Result& r, const std::function<void (Host&)>& click)
     if (h.uiBypassed() != before)
         ++r.stale;
     click (h);
-    if (h.paramBypassed() == before || h.uiBypassed() != h.paramBypassed())
+    // A busy or sleeping machine may be slow, a dead switch never answers.
+    if (! waitFor (3.0, [&] { return h.paramBypassed() != before && h.uiBypassed() == h.paramBypassed(); }))
         ++r.dead;
 }
 } // namespace

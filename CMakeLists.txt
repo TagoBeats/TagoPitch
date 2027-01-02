@@ -143,6 +143,19 @@ if(TAGOPITCH_BUILD_TOOLS)
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
 
+    # Bypass of a built VST3, loaded and switched through a host.
+    juce_add_console_app(TagoPitchVst3BypassTest PRODUCT_NAME "TagoPitchVst3BypassTest")
+    target_sources(TagoPitchVst3BypassTest PRIVATE tools/vst3_bypass_test.cpp)
+    target_compile_definitions(TagoPitchVst3BypassTest PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_PLUGINHOST_VST3=1)
+    target_link_libraries(TagoPitchVst3BypassTest PRIVATE
+        juce::juce_audio_processors
+        PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
+
     # Bypass switch of a built AU, driven from outside like a host does. Needs
     # no JUCE, only the path of a TagoPitch.component.
     add_executable(TagoPitchAuBypassProbe tools/au_bypass_probe.mm)
