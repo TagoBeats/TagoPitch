@@ -58,6 +58,8 @@ public:
 private:
     juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
 
+    float targetGainDb (bool bypassed) const noexcept;
+
     static float bufferPeak (const juce::AudioBuffer<float>& buffer) noexcept;
     void storePeak (std::atomic<float>& peak, float value) noexcept;
 

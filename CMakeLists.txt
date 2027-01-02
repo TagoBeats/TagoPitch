@@ -97,9 +97,10 @@ target_link_libraries(TagoPitch
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
-# Offline render CLI for the delta comparison against the Python prototype.
-# Dev tool only, opt in with -DTAGOPITCH_BUILD_TOOLS=ON.
-option(TAGOPITCH_BUILD_TOOLS "Build the offline render CLI" OFF)
+# Dev tools, not shipped. Opt in with -DTAGOPITCH_BUILD_TOOLS=ON:
+# the offline render CLI for the delta comparison against the Python prototype
+# and the bypass test.
+option(TAGOPITCH_BUILD_TOOLS "Build the offline render CLI and the bypass test" OFF)
 if(TAGOPITCH_BUILD_TOOLS)
     juce_add_console_app(TagoPitchRender PRODUCT_NAME "TagoPitchRender")
     target_sources(TagoPitchRender PRIVATE tools/render_cli.cpp)
@@ -111,6 +112,31 @@ if(TAGOPITCH_BUILD_TOOLS)
         ACCELERATE_NEW_LAPACK)
     target_link_libraries(TagoPitchRender PRIVATE
         juce::juce_audio_formats
+        juce::juce_dsp
+        "-framework Accelerate"
+        PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
+
+    # Bypass through the real processor: alignment, switching, bit-exact audio.
+    # No editor is created, but its sources have to link.
+    juce_add_console_app(TagoPitchBypassTest PRODUCT_NAME "TagoPitchBypassTest")
+    target_sources(TagoPitchBypassTest PRIVATE
+        tools/bypass_test.cpp
+        plugin/PluginProcessor.cpp
+        plugin/PluginEditor.cpp)
+    target_include_directories(TagoPitchBypassTest SYSTEM PRIVATE third_party)
+    target_compile_definitions(TagoPitchBypassTest PRIVATE
+        JUCE_WEB_BROWSER=1
+        JUCE_USE_CURL=0
+        TAGOPITCH_DEV_UI=0
+        SIGNALSMITH_USE_ACCELERATE
+        ACCELERATE_NEW_LAPACK
+        JucePlugin_Name="TagoPitch")
+    target_link_libraries(TagoPitchBypassTest PRIVATE
+        TagoPitchAssets
+        juce::juce_audio_utils
+        juce::juce_gui_extra
         juce::juce_dsp
         "-framework Accelerate"
         PUBLIC

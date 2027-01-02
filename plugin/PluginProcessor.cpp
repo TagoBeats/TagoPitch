@@ -62,7 +62,7 @@ void TagoPitchProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     // Order matters: prepare() snaps the ramp to the current target, so the
     // first block starts at the parameter value instead of ramping from 0 dB.
     outputGain.setRampDurationSeconds (0.02);
-    outputGain.setGainDecibels (apvts.getRawParameterValue (tagopitch::param::gain)->load());
+    outputGain.setGainDecibels (targetGainDb (bypassParam->get()));
     outputGain.prepare ({ sampleRate, (juce::uint32) samplesPerBlock,
                           (juce::uint32) getTotalNumOutputChannels() });
 
@@ -96,28 +96,34 @@ void TagoPitchProcessor::storePeak (std::atomic<float>& peak, float value) noexc
     }
 }
 
+float TagoPitchProcessor::targetGainDb (bool bypassed) const noexcept
+{
+    return bypassed ? 0.0f : apvts.getRawParameterValue (tagopitch::param::gain)->load();
+}
+
 void TagoPitchProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
 {
     juce::ScopedNoDenormals noDenormals;
 
-    const float inPeak = bufferPeak (buffer);
-    storePeak (inputPeak, inPeak);
+    storePeak (inputPeak, bufferPeak (buffer));
 
-    if (bypassParam->get())
-    {
-        storePeak (outputPeak, inPeak);
-        return;
-    }
+    // Bypass is mix 0 % and gain 0 dB with the engine still running, not an
+    // early return. The host keeps compensating the reported latency while
+    // bypassed, and the engine's dry path is the input late by exactly that
+    // much. The engine has to keep getting audio as well, otherwise switching
+    // back on plays what it still held from before. Both values ramp over
+    // 20 ms, so the switch does not click. Price: bypass saves no CPU.
+    const bool bypassed = bypassParam->get();
 
     using namespace tagopitch::param;
     engine.setParameters (
         (float) apvts.getRawParameterValue (pitch)->load(),
         apvts.getRawParameterValue (formant)->load(),
         apvts.getRawParameterValue (formantBase)->load(),
-        apvts.getRawParameterValue (mix)->load() * 0.01f);
+        bypassed ? 0.0f : apvts.getRawParameterValue (mix)->load() * 0.01f);
     engine.process (buffer);
 
-    outputGain.setGainDecibels (apvts.getRawParameterValue (gain)->load());
+    outputGain.setGainDecibels (targetGainDb (bypassed));
     juce::dsp::AudioBlock<float> block (buffer);
     outputGain.process (juce::dsp::ProcessContextReplacing<float> (block));
 

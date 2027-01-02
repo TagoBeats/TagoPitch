@@ -3,6 +3,8 @@
 // DSP core, ported from tagodsp.pitch.PitchShifter (Python reference).
 // Robin reviews this file; keep UI concerns out.
 
+#include <cmath>
+
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 #include <signalsmith-stretch/signalsmith-stretch.h>
@@ -104,6 +106,17 @@ public:
         jassert (n <= wetBuffer.getNumSamples());
         jassert (buffer.getNumChannels() == channels);
 
+        // One NaN or Inf from a plugin in front would stay in the stretch's
+        // feedback until the next prepare(), and the engine also runs while
+        // bypassed. Such a sample goes in as silence, all others untouched.
+        for (int c = 0; c < channels; ++c)
+        {
+            auto* x = buffer.getWritePointer (c);
+            for (int i = 0; i < n; ++i)
+                if (! std::isfinite (x[i]))
+                    x[i] = 0.0f;
+        }
+
         stretch.process (buffer.getArrayOfReadPointers(), n,
                          wetBuffer.getArrayOfWritePointers(), n);
 
@@ -115,7 +128,10 @@ public:
             {
                 dryDelay.pushSample (c, buffer.getSample (c, i));
                 const float dry = dryDelay.popSample (c);
-                buffer.setSample (c, i, (1.0f - m) * dry + m * comp * wetBuffer.getSample (c, i));
+                // At mix 0 (also bypass) the wet signal stays out completely:
+                // 0 * NaN is NaN, so a broken engine would still get through.
+                buffer.setSample (c, i, m > 0.0f ? (1.0f - m) * dry + m * comp * wetBuffer.getSample (c, i)
+                                                 : dry);
             }
         }
     }
